@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>빌라 관리비 계산기</title>
+<style>
+body { font-family: Arial; padding: 30px; }
+input { margin: 5px 0; padding: 5px; width: 200px; }
+button { padding: 8px 15px; margin-top: 10px; }
+table { margin-top: 20px; border-collapse: collapse; font-size: 13px; }
+td, th { border: 1px solid #ccc; padding: 6px; text-align: center; }
+th { background-color: #f2f2f2; }
+.notice { color: red; font-weight: bold; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<h2>빌라 관리비 계산기</h2>
+
+<div class="notice">
+승강기보수료 220,000원<br>
+엘리베이터 통신료 3,850원<br>
+계단청소비 61,250원<br>
+기준입니다.
+</div>
+
+<h3>입력 항목</h3>
+
+<label>전기료:</label><br>
+<input type="number" id="electric"><br><br>
+
+<label>엘베 보험료 (101 제외 7분의1):</label><br>
+<input type="number" id="extra1"><br><br>
+
+<label>추가비용 2 (8분의1):</label><br>
+<input type="number" id="extra2"><br><br>
+
+<label>추가비용 3 (8분의1):</label><br>
+<input type="number" id="extra3"><br>
+
+<button onclick="calculate()">계산하기</button>
+
+<div id="result"></div>
+
+<script>
+function calculate() {
+
+    const electric = Number(document.getElementById("electric").value) || 0;
+    const insurance = Number(document.getElementById("extra1").value) || 0;
+    const extra2 = Number(document.getElementById("extra2").value) || 0;
+    const extra3 = Number(document.getElementById("extra3").value) || 0;
+
+    const rooms = ["101","201","202","301","302","401","402","501"];
+
+    const elevatorRepair = 220000 / 7;
+    const elevatorUSIM = 3850 / 7;
+    const stairCleaning = 61250 / 7;
+
+    const room101_electric = electric / 16;
+    const others_electric = (electric * 15/16) / 7;
+
+    const insuranceShare = insurance / 7;
+    const extraEqualShare2 = extra2 / 8;
+    const extraEqualShare3 = extra3 / 8;
+
+    let table = `
+    <table>
+    <tr>
+        <th>세대</th>
+        <th>승강기보수</th>
+        <th>통신료</th>
+        <th>계단청소</th>
+        <th>전기료</th>
+        <th>엘베보험</th>
+        <th>추가2</th>
+        <th>추가3</th>
+        <th>총합</th>
+    </tr>
+    `;
+
+    rooms.forEach(room => {
+
+        let repair = 0;
+        let usim = 0;
+        let cleaning = 0;
+        let electricFee = 0;
+        let ins = 0;
+
+        if (room !== "101") {
+            repair = elevatorRepair;
+            usim = elevatorUSIM;
+            ins = insuranceShare;
+        }
+
+        if (room !== "501") {
+            cleaning = stairCleaning;
+        }
+
+        if (room === "101") {
+            electricFee = room101_electric;
+        } else {
+            electricFee = others_electric;
+        }
+
+        const extra2Fee = extraEqualShare2;
+        const extra3Fee = extraEqualShare3;
+
+        const total = repair + usim + cleaning + electricFee + ins + extra2Fee + extra3Fee;
+
+        table += `
+        <tr>
+            <td>${room}호</td>
+            <td>${Math.round(repair).toLocaleString()}</td>
+            <td>${Math.round(usim).toLocaleString()}</td>
+            <td>${Math.round(cleaning).toLocaleString()}</td>
+            <td>${Math.round(electricFee).toLocaleString()}</td>
+            <td>${Math.round(ins).toLocaleString()}</td>
+            <td>${Math.round(extra2Fee).toLocaleString()}</td>
+            <td>${Math.round(extra3Fee).toLocaleString()}</td>
+            <td><strong>${Math.round(total).toLocaleString()}</strong></td>
+        </tr>
+        `;
+    });
+
+    table += "</table>";
+
+    document.getElementById("result").innerHTML = table;
+}
+</script>
+
+</body>
+</html>
