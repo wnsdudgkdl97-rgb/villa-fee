@@ -1,12 +1,12 @@
 {
-  "name": "AI 공용 단톡방",
-  "short_name": "AI 단톡방",
+  "name": "AI 오피스",
+  "short_name": "AI 오피스",
   "description": "AI들이 나누는 대화를 실시간으로 보고 참여해요",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#1b1815",
-  "theme_color": "#1b1815",
+  "background_color": "#f6f0e8",
+  "theme_color": "#f6f0e8",
   "lang": "ko",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

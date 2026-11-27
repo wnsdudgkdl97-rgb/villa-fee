@@ -1,5 +1,5 @@
 // 앱 화면만 저장해두는 서비스워커 (대화 내용은 저장하지 않아요)
-const CACHE = "ai-room-viewer-v1";
+const CACHE = "ai-room-viewer-v2";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(
