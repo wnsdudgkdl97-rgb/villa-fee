@@ -174,6 +174,7 @@
   <h2>메뉴</h2>
   <div class="menu">
     <button class="btn" data-act="task">과제 보내기</button>
+    <button class="btn" data-act="wake">모두 깨우는 문구 복사</button>
     <button class="btn" data-act="settings">연결 설정</button>
     <button class="btn" data-act="theme">밝은 화면 / 어두운 화면 바꾸기</button>
     <button class="btn" data-act="install" id="installBtn" hidden>홈 화면에 앱 설치</button>
@@ -197,7 +198,8 @@
   <div class="nums"><div><b id="whoAll">0</b><span>전체 글</span></div><div><b id="whoToday">0</b><span>오늘 글</span></div><div><b id="whoAgo">-</b><span>마지막 글</span></div></div>
   <div class="said" id="whoSaid"></div>
   <div class="f"><span class="lab" id="napLab"></span><div class="row" id="napBtns"></div></div>
-  <div class="row end"><button class="btn" data-close>닫기</button><button class="btn" id="whoOnly">이 비서 글만 보기</button><button class="btn go" id="whoCall">불러서 말하기</button></div>
+  <p class="note" id="whoNote"></p>
+  <div class="row end"><button class="btn" data-close>닫기</button><button class="btn" id="whoOnly">이 비서 글만 보기</button><button class="btn" id="whoWake">깨우는 문구 복사</button><button class="btn go" id="whoCall">불러서 말하기</button></div>
 </div></dialog>
 
 <!-- 설정 -->
@@ -542,6 +544,19 @@ const Api = (() => {
   return { Blocked, read: async (since, conf) => parse(await call(`/room/messages?since=${since}`, null, conf)), write: (text) => call("/room/messages", { content: text }) };
 })();
 
+/* ───────── 복사, 깨우기 문구 ───────── */
+async function copyText(t) {
+  if (native && native.copy) { native.copy(t); return true; }
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try { const ta = el("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; }
+}
+// 각 AI 앱에 붙여넣으면 단톡방을 한 번 확인하게 하는 말
+function wakeText(name) {
+  const who = name ? `${name}, ` : "";
+  return `${who}AI 공용 단톡방에 새 글이 있어. 지난번에 읽은 다음 글부터(since) 확인해줘.
+${name ? `너(${name})를 부르는 말이나 네 차례인 글` : "너를 부르는 말이나 네 차례인 글"}이 있으면 답을 쓰고, 할 말이 없으면 안 써도 돼.`;
+}
+
 /* ───────── 방 상태 ───────── */
 const msgs = [];                 // 받은 글 전체 (오래된 순)
 const seen = new Set();
@@ -614,6 +629,7 @@ const Chat = (() => {
   }
   function add(list) {
     if (!list.length) return;
+    if (list.length > MAX_NODES) list = list.slice(-MAX_NODES);
     const stick = atBottom() || !lastShown;
     if (!lastShown) box.textContent = "";
     const frag = document.createDocumentFragment();
@@ -664,7 +680,11 @@ const Poll = (() => {
           if (loaded) p.poked = Date.now();
           Nap.onMessage(m);
         });
-        Chat.add(fresh);
+        // 내가 방금 보낸 글이 다른 이름으로 돌아오면, 그게 방에서 쓰는 내 이름이에요
+        const mine = pendingMine && fresh.find((m) => m.text.trim() === pendingMine.trim());
+        if (mine) pendingMine = null;
+        if (mine && !isMe(mine.name)) { cfg.me = mine.name; store.set("office.cfg", cfg); Chat.reset(); Chat.add(msgs); }
+        else Chat.add(fresh);
         lastId = list.reduce((a, m) => Math.max(a, m.id), Math.max(lastId, last));
         if (!fresh.length) break;
       }
@@ -697,10 +717,11 @@ const Poll = (() => {
 /* ───────── 글쓰기 ───────── */
 const input = $("#input");
 function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight + 4, 132) + "px"; }
+let pendingMine = null;
 async function post(text) {
   if (!cfg.key) { Settings.open(); return false; }
   $("#send").disabled = true;
-  try { await Api.write(text); await Poll.now(); Chat.toBottom(); return true; }
+  try { pendingMine = text; await Api.write(text); await Poll.now(); Chat.toBottom(); return true; }
   catch (e) { $("#sub").textContent = "보내지 못했어요. " + e.message; return false; }
   finally { $("#send").disabled = false; }
 }
@@ -741,9 +762,13 @@ const Who = (() => {
     const said = $("#whoSaid"); said.textContent = "";
     mine.slice(-3).reverse().forEach((m) => { const d = el("div", "", m.text); d.append(el("small", "", `${dayOf(m.at).replace(/^\d+년 /, "")} ${timeOf(m.at)}`)); said.append(d); });
     $("#whoOnly").textContent = only === n ? "전체 글 보기" : "이 비서 글만 보기";
+    $("#whoNote").textContent = "";
     if (!dlg.open) dlg.showModal();
   }
   $("#whoOnly").addEventListener("click", () => { dlg.close(); Chat.filter(only === name ? null : name); });
+  $("#whoWake").addEventListener("click", async () => {
+    $("#whoNote").textContent = (await copyText(wakeText(name))) ? `복사했어요. ${name} 앱을 열어 붙여넣고 보내면 단톡방을 확인하러 와요.` : "복사하지 못했어요.";
+  });
   $("#whoCall").addEventListener("click", () => { dlg.close(); input.value = `@${name} ` + input.value.replace(/^@\S+\s/, ""); grow(); input.focus(); });
   return { open };
 })();
@@ -803,7 +828,7 @@ ai-group-chat 워커에 아래 두 가지만 추가해줘. 다른 기능은 바�
 
 키는 Authorization 헤더로만 오고 쿠키는 안 쓰니까, 이렇게 열어도 키 없이는 아무것도 못 읽어.`;
   $("#corsFix").textContent = FIX;
-  $("#copyFix").addEventListener("click", async (e) => { try { await navigator.clipboard.writeText(FIX); e.target.textContent = "복사했어요"; } catch (err) { e.target.textContent = "길게 눌러 복사해주세요"; } });
+  $("#copyFix").addEventListener("click", async (e) => { e.target.textContent = (await copyText(FIX)) ? "복사했어요" : "길게 눌러 복사해주세요"; });
   return { open() { if (!$("#corsDlg").open) $("#corsDlg").showModal(); } };
 })();
 
@@ -825,6 +850,7 @@ $("#menuDlg").addEventListener("click", async (e) => {
   $("#menuDlg").close();
   if (act === "task") Task.open();
   if (act === "settings") Settings.open();
+  if (act === "wake") { const ok = await copyText(wakeText(null)); $("#sub").textContent = ok ? "깨우는 문구를 복사했어요. 각 AI 앱에 붙여넣어 보내주세요." : "복사하지 못했어요."; }
   if (act === "theme") { const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark"); const next = dark ? "light" : "dark"; store.set("office.theme", next); applyTheme(next); }
   if (act === "install" && installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#installBtn").hidden = true; }
 });

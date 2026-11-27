@@ -1,6 +1,8 @@
 package app.aioffice.viewer;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -128,6 +130,15 @@ public class MainActivity extends Activity {
                 }
                 final String js = "window.__nativeDone && window.__nativeDone(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(text) + ")";
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            });
+        }
+
+        /** 글을 클립보드에 복사해요. */
+        @JavascriptInterface
+        public void copy(final String text) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("AI 오피스", text == null ? "" : text));
             });
         }
 

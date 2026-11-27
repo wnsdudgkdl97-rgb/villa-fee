@@ -1,5 +1,5 @@
 // 앱 화면 파일만 저장해 두는 서비스워커예요. 대화 내용과 키는 저장하지 않아요.
-const CACHE = "ai-office-v4";
+const CACHE = "ai-office-v5";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "fonts/Galmuri11.woff2", "fonts/Galmuri11-Bold.woff2"];
 const shellUrls = new Set(SHELL.map((p) => new URL(p, self.registration.scope).href));
 
