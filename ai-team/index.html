@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>해피방 AI 팀톡</title>
+<meta name="theme-color" content="#f6f1ea" />
+<style>
+  :root {
+    --bg: #f6f1ea;
+    --card: #ffffff;
+    --ink: #2b2522;
+    --sub: #8a7f78;
+    --line: #ece4da;
+    --accent: #c8737e;
+    --me: #fde68a;
+    --room: #5b4a4a;
+    --shadow: 0 6px 24px rgba(80, 60, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c1a19; --card: #262322; --ink: #f1ebe6; --sub: #a89d96;
+      --line: #36312e; --me: #a16207; --room: #3a302f; --shadow: 0 6px 24px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 720px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 8px; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -0.02em; flex: 1; }
+  header h1 small { display: block; font-size: 12px; font-weight: 500; color: var(--sub); margin-top: 2px; }
+  .pill { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px;
+          padding: 8px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .mode { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #e7f6ec; color: #2f7a48; font-weight: 700; }
+  .mode.demo { background: #fdf0d9; color: #9a6212; }
+
+  /* 오피스 */
+  .office { margin: 4px 16px 8px; background: var(--room); border-radius: 22px; padding: 14px 10px 12px;
+            box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .office::before { content: ""; position: absolute; inset: auto 0 0 0; height: 46%;
+                    background: linear-gradient(180deg, #d9b98f, #c9a479); opacity: .9; }
+  .desks { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .desk { display: flex; flex-direction: column; align-items: center; cursor: pointer; min-width: 0; }
+  .bubble { font-size: 11px; background: #fff; color: #3b302c; border-radius: 10px; padding: 4px 7px; margin-bottom: 6px;
+            white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; position: relative;
+            box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: #fff;
+                   transform: translateX(-50%) rotate(45deg); }
+  .bubble .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #bbb; margin-right: 4px; vertical-align: 1px; }
+  .desk.thinking .bubble .dot { background: #f59e0b; }
+  .desk.talking .bubble .dot { background: #22c55e; }
+  .desk .ava { transition: transform .3s; }
+  .desk.talking .ava, .desk.thinking .ava { animation: bob .9s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-5px); } }
+  .desk .table { width: 82%; height: 10px; border-radius: 4px; background: #f3e3cc; margin-top: -4px; box-shadow: 0 3px 0 #b89468; }
+  .desk .name { font-size: 12px; font-weight: 700; color: #3b2a22; margin-top: 7px; }
+  .desk .role { font-size: 10px; color: #5f4a3c; }
+
+  .ava { width: 52px; height: 52px; flex: none; }
+  .ava.sm { width: 36px; height: 36px; }
+
+  /* 채팅 */
+  .chat { flex: 1; overflow-y: auto; padding: 10px 16px 16px; }
+  .sys { text-align: center; font-size: 12px; color: var(--sub); margin: 14px 0; }
+  .sys span { background: var(--card); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; display: inline-block; }
+  .msg { display: flex; gap: 8px; margin: 12px 0; align-items: flex-start; }
+  .msg .body { min-width: 0; max-width: 84%; }
+  .msg .who { font-size: 12px; font-weight: 700; margin: 2px 0 4px; }
+  .msg .who em { font-style: normal; font-weight: 500; color: var(--sub); margin-left: 4px; }
+  .msg .text { background: var(--card); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px;
+               padding: 10px 12px; font-size: 14.5px; line-height: 1.6; word-break: break-word; box-shadow: var(--shadow); }
+  .msg.me { justify-content: flex-end; }
+  .msg.me .text { background: var(--me); border-color: transparent; border-radius: 16px 4px 16px 16px; color: #2b2522; }
+  .msg.final .text { border: 2px solid var(--accent); }
+  .text p { margin: 0 0 6px; } .text p:last-child { margin: 0; }
+  .text ul, .text ol { margin: 4px 0 6px; padding-left: 20px; }
+  .text h4 { margin: 8px 0 4px; font-size: 14.5px; }
+  .text code { background: rgba(127,127,127,.15); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+  .text pre { background: rgba(127,127,127,.12); padding: 8px 10px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+  .text pre code { background: none; padding: 0; }
+  .typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--sub); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .err { color: #c2410c; font-size: 13px; }
+
+  /* 입력 */
+  .composer { padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 2px 8px; scrollbar-width: none; }
+  .chip { flex: none; font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
+          background: var(--card); color: var(--ink); cursor: pointer; }
+  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  textarea { flex: 1; resize: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 18px;
+             padding: 11px 14px; font: inherit; font-size: 15px; max-height: 140px; min-height: 44px; outline: none; }
+  textarea:focus { border-color: var(--accent); }
+  .send { height: 44px; min-width: 64px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700;
+          font-size: 15px; cursor: pointer; padding: 0 16px; }
+  .send.stop { background: #6b5f59; }
+  .hint { font-size: 11px; color: var(--sub); margin: 6px 4px 0; }
+
+  /* 설정 */
+  dialog { border: 0; border-radius: 22px; padding: 0; width: min(92vw, 440px); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .sheet { padding: 20px; }
+  .sheet h2 { margin: 0 0 4px; font-size: 18px; }
+  .sheet p.d { margin: 0 0 14px; font-size: 13px; color: var(--sub); line-height: 1.5; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .field input, .field select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+                                background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+  .field small { display: block; color: var(--sub); font-size: 12px; margin-top: 5px; line-height: 1.45; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .members { display: grid; gap: 8px; margin-bottom: 14px; }
+  .member { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+  .member b { display: block; font-size: 14px; }
+  .member span { color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>해피방 AI 팀톡<small>문제를 던지면 다섯 비서가 함께 토론해서 답을 내요</small></h1>
+    <span id="modeBadge" class="mode demo">데모</span>
+    <button class="pill" id="openSettings" aria-label="설정">⚙︎</button>
+  </header>
+
+  <section class="office" aria-label="오피스">
+    <div class="desks" id="desks"></div>
+  </section>
+
+  <main class="chat" id="chat" aria-live="polite"></main>
+
+  <footer class="composer">
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <textarea id="input" rows="1" placeholder="팀에게 풀 문제를 보내주세요"></textarea>
+      <button class="send" id="send">보내기</button>
+    </div>
+    <div class="hint" id="hint">전체 팀 토론 · 칩을 눌러 한 명에게만 물어볼 수도 있어요</div>
+  </footer>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="sheet" id="settingsForm">
+    <h2>팀 설정</h2>
+    <p class="d">Claude API 키를 넣으면 다섯 비서가 실제 AI로 대화해요. 키가 없으면 미리 짜둔 데모 대화로 흐름만 보여줘요.</p>
+    <div class="members" id="memberList"></div>
+    <div class="field">
+      <label for="apiKey">Claude API 키</label>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." />
+      <small>이 브라우저에만 저장돼요. 키가 브라우저에서 바로 쓰이니 본인 기기에서만 쓰고, 사용량 한도를 걸어둔 키를 권장해요.</small>
+    </div>
+    <div class="field">
+      <label for="model">모델</label>
+      <select id="model">
+        <option value="claude-opus-5-5">Claude Opus 5.5 (기본 · 가장 똑똑함)</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (빠르고 저렴)</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5 (가장 빠름)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="effort">생각 깊이</label>
+      <select id="effort">
+        <option value="low">가볍게 (빠름)</option>
+        <option value="medium">보통</option>
+        <option value="high">깊게 (느림)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="rounds">토론 라운드</label>
+      <select id="rounds">
+        <option value="1">1라운드 (각자 한 번씩)</option>
+        <option value="2">2라운드 (검토 후 한 번 더)</option>
+        <option value="3">3라운드</option>
+      </select>
+      <small>라운드마다 큐·부이·뮤즈가 의견을 내고 키링이 검토해요. 마지막엔 피클이 최종 답을 정리해요.</small>
+    </div>
+    <div class="actions">
+      <button type="button" class="pill" id="clearChat">대화 지우기</button>
+      <button type="submit" class="pill" style="background:var(--accent);color:#fff;border-color:transparent">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+/* ───────── 팀원 정의 ───────── */
+const AGENTS = {
+  pickle: {
+    name: "피클", role: "팀장 · 진행", color: "#22c55e",
+    persona: `너는 "피클", 해피방 AI 팀의 팀장이자 진행자야. 초록색 말랑한 캐릭터고 밝고 든든한 말투를 써.
+역할: 사용자가 준 문제를 잘게 나누고, 팀원에게 할 일을 나눠주고, 마지막에 모두의 의견을 종합해 최종 답을 내.
+팀원: 큐(분석·사실 확인), 부이(아이디어·대안), 뮤즈(구조화·실행안 작성), 키링(검토·반론).`,
+  },
+  cue: {
+    name: "큐", role: "분석가", color: "#3b82f6",
+    persona: `너는 "큐", 해피방 AI 팀의 분석가야. 파란 캐릭터고 차분하고 논리적인 말투를 써.
+역할: 문제의 핵심 조건과 사실을 정리하고, 필요한 계산·근거·단계별 추론을 제시해. 모르는 건 모른다고 말해.`,
+  },
+  vooy: {
+    name: "부이", role: "아이디어", color: "#14b8a6",
+    persona: `너는 "부이", 해피방 AI 팀의 아이디어 담당이야. 민트색 윙크 캐릭터고 발랄하고 톡톡 튀는 말투를 써.
+역할: 남들이 안 떠올린 접근, 대안, 창의적인 해결책을 2~3개 제안해. 엉뚱해도 되지만 실현 가능성도 한 줄 덧붙여.`,
+  },
+  muse: {
+    name: "뮤즈", role: "정리 · 실행안", color: "#6366f1",
+    persona: `너는 "뮤즈", 해피방 AI 팀의 작가이자 정리 담당이야. 부드럽고 깔끔한 말투를 써.
+역할: 지금까지 나온 분석과 아이디어를 읽기 쉬운 구조(단계, 목록, 초안 문장)로 묶어 실제로 쓸 수 있는 실행안을 만들어.`,
+  },
+  keyring: {
+    name: "키링", role: "검토 · 반론", color: "#f59e0b",
+    persona: `너는 "키링", 해피방 AI 팀의 깐깐한 검토자야. 동그란 빨간 안경을 쓴 캐릭터고 정중하지만 날카로운 말투를 써.
+역할: 지금까지 나온 답에서 틀린 계산, 빠진 조건, 위험 요소, 반례를 찾아 짚어. 문제가 없으면 무엇을 확인했는지 말하고 통과라고 해.`,
+  },
+};
+const ORDER = ["pickle", "cue", "vooy", "muse", "keyring"];
+
+const TEAM_RULES = `여기는 사용자와 AI 비서 다섯 명(피클, 큐, 부이, 뮤즈, 키링)이 함께 있는 단체 톡방이야.
+- 한국어로, 단톡방 말투로 답해. 자기 이름을 말머리에 붙이지 마.
+- 다른 팀원의 말을 이어받아 협업해. 이미 나온 내용을 반복하지 말고, 동의·보완·반박을 이름을 불러 구체적으로 해.
+- 자기 역할에 집중하고 짧게 말해 (보통 3~8줄, 꼭 필요할 때만 더 길게). 간단한 마크다운(굵게, 목록)은 써도 돼.
+- 확실하지 않은 사실은 추측이라고 밝혀.`;
+
+/* ───────── 아바타 (SVG) ───────── */
+function avatar(id, cls = "") {
+  const c = AGENTS[id].color;
+  const eyes = {
+    pickle: `<ellipse cx="22" cy="30" rx="4" ry="6" fill="#111"/><ellipse cx="38" cy="30" rx="4" ry="6" fill="#111"/>`,
+    cue: `<circle cx="22" cy="31" r="5" fill="#fff"/><circle cx="22" cy="31" r="2.6" fill="#111"/><path d="M34 27l7 4-7 4" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    vooy: `<path d="M17 26c2-4 7-4 7 0s-4 6-7 8c-3-2-6-4-6-8s5-4 6 0z" fill="#111" transform="translate(3 0)"/><path d="M35 26l6 4-6 4" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M24 40q6 5 12 0" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    muse: `<path d="M16 34c3-10 6-10 8 0s5 10 8 0 5-10 8 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    keyring: `<circle cx="21" cy="30" r="7" fill="#fff" stroke="#e11d48" stroke-width="3"/><circle cx="39" cy="30" r="7" fill="#fff" stroke="#e11d48" stroke-width="3"/><path d="M28 30h4" stroke="#e11d48" stroke-width="3"/><circle cx="22" cy="31" r="2.6" fill="#111"/><circle cx="40" cy="31" r="2.6" fill="#111"/>`,
+  }[id];
+  const body = id === "muse"
+    ? `<rect x="4" y="6" width="52" height="50" rx="16" fill="#fff" stroke="${c}" stroke-width="2"/>`
+    : `<path d="M30 6c15 0 26 9 26 26s-11 24-26 24S4 49 4 32 15 6 30 6z" fill="${c}"/>`;
+  const eyesFinal = id === "muse" ? eyes.replace(/#fff/g, c) : eyes;
+  return `<svg class="ava ${cls}" viewBox="0 0 60 60" aria-hidden="true">${body}${eyesFinal}</svg>`;
+}
+
+/* ───────── 상태 ───────── */
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const settings = Object.assign({ apiKey: "", model: "claude-opus-5-5", effort: "low", rounds: "1" }, store.get("aiteam.settings", {}));
+let history = store.get("aiteam.history", []); // {who:'user'|agentId, text, final?}
+let target = "all";
+let running = false;
+let abortCtl = null;
+
+/* ───────── 렌더 ───────── */
+const desks = $("#desks"), chat = $("#chat"), chips = $("#chips");
+function renderOffice() {
+  desks.innerHTML = ORDER.map((id) => `
+    <div class="desk" id="desk-${id}" data-id="${id}">
+      <div class="bubble"><span class="dot"></span><span class="st">대기 중</span></div>
+      ${avatar(id)}
+      <div class="table"></div>
+      <div class="name">${AGENTS[id].name}</div>
+      <div class="role">${AGENTS[id].role}</div>
+    </div>`).join("");
+  desks.querySelectorAll(".desk").forEach((d) => d.addEventListener("click", () => setTarget(d.dataset.id)));
+}
+function setStatus(id, state, label) {
+  const d = $(`#desk-${id}`); if (!d) return;
+  d.classList.remove("thinking", "talking"); if (state) d.classList.add(state);
+  d.querySelector(".st").textContent = label;
+}
+function resetStatuses() { ORDER.forEach((id) => setStatus(id, null, "대기 중")); }
+
+function renderChips() {
+  const opts = [["all", "👥 팀 전체"], ...ORDER.map((id) => [id, `@${AGENTS[id].name}`])];
+  chips.innerHTML = opts.map(([v, l]) => `<button class="chip ${target === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("");
+  chips.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => setTarget(c.dataset.v)));
+  $("#hint").textContent = target === "all"
+    ? "전체 팀 토론 · 칩을 눌러 한 명에게만 물어볼 수도 있어요"
+    : `${AGENTS[target].name}에게만 물어봐요 · 다른 팀원은 조용히 들어요`;
+}
+function setTarget(v) { target = target === v ? "all" : v; renderChips(); $("#input").focus(); }
+
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function md(src) {
+  const blocks = []; let s = esc(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, code) => { blocks.push(code); return `\u0000${blocks.length - 1}\u0000`; });
+  const inline = (t) => t.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  const out = []; let list = null;
+  for (const line of s.split("\n")) {
+    const ul = line.match(/^\s*[-*•]\s+(.*)/), ol = line.match(/^\s*\d+[.)]\s+(.*)/), h = line.match(/^#{1,6}\s+(.*)/);
+    if (ul || ol) {
+      const type = ul ? "ul" : "ol";
+      if (list !== type) { if (list) out.push(`</${list}>`); out.push(`<${type}>`); list = type; }
+      out.push(`<li>${inline((ul || ol)[1])}</li>`); continue;
+    }
+    if (list) { out.push(`</${list}>`); list = null; }
+    if (h) out.push(`<h4>${inline(h[1])}</h4>`);
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`</${list}>`);
+  return out.join("").replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre><code>${blocks[i]}</code></pre>`);
+}
+
+function msgEl(m) {
+  const el = document.createElement("div");
+  if (m.who === "system") { el.className = "sys"; el.innerHTML = `<span>${esc(m.text)}</span>`; return el; }
+  if (m.who === "user") {
+    el.className = "msg me";
+    el.innerHTML = `<div class="body"><div class="text">${md(m.text)}</div></div>`;
+    return el;
+  }
+  const a = AGENTS[m.who];
+  el.className = "msg" + (m.final ? " final" : "");
+  el.innerHTML = `${avatar(m.who, "sm")}<div class="body"><div class="who" style="color:${a.color}">${a.name}<em>${m.final ? "최종 정리" : a.role}</em></div><div class="text">${m.text ? md(m.text) : '<span class="typing"><i></i><i></i><i></i></span>'}</div></div>`;
+  return el;
+}
+function renderChat() {
+  chat.innerHTML = "";
+  if (!history.length) {
+    chat.appendChild(msgEl({ who: "system", text: "팀이 모였어요. 풀고 싶은 문제를 보내주세요!" }));
+    [["pickle", "안녕하세요! 저 피클이 진행 맡을게요. 문제 주시면 큐·부이·뮤즈·키링이랑 나눠서 풀고, 마지막에 제가 깔끔하게 정리해드릴게요 🙌"]]
+      .forEach(([who, text]) => chat.appendChild(msgEl({ who, text })));
+  }
+  history.forEach((m) => chat.appendChild(msgEl(m)));
+  scrollDown();
+}
+function scrollDown() { chat.scrollTop = chat.scrollHeight; }
+function save() { store.set("aiteam.history", history.slice(-200)); }
+function push(m) { history.push(m); const el = msgEl(m); chat.appendChild(el); scrollDown(); return el; }
+
+/* ───────── 대화 → 프롬프트 ───────── */
+function transcript() {
+  return history.filter((m) => m.who !== "system" && m.text)
+    .map((m) => `[${m.who === "user" ? "사용자" : AGENTS[m.who].name}] ${m.text}`).join("\n\n");
+}
+function turnInstruction(id, kind) {
+  const n = AGENTS[id].name;
+  if (kind === "plan") return `지금은 ${n} 차례야. 사용자의 최신 문제를 한두 줄로 정의하고, 큐·부이·뮤즈·키링에게 각각 무엇을 봐달라고 할지 짧게 나눠줘. 답은 아직 내지 마.`;
+  if (kind === "final") return `지금은 ${n} 차례야. 팀원들의 의견과 키링의 검토를 반영해서 사용자에게 줄 최종 답을 정리해. 결론을 먼저 말하고, 근거와 실행 단계를 이어서 써. 키링이 지적한 문제는 고쳐서 반영해.`;
+  if (kind === "solo") return `사용자가 ${n}에게 직접 물었어. 다른 팀원은 대답하지 않아. ${n}의 역할에 맞게 직접 답해.`;
+  if (kind === "review") return `지금은 ${n} 차례야. 이번 라운드에 나온 의견을 검토해.`;
+  return `지금은 ${n} 차례야. 피클이 나눠준 역할과 앞사람 의견을 이어받아 네 몫을 해.`;
+}
+
+/* ───────── Claude 호출 ───────── */
+let clientPromise = null;
+async function getClient() {
+  if (!clientPromise) {
+    clientPromise = import("https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.8.0/+esm")
+      .catch(() => import("https://esm.sh/@anthropic-ai/sdk@1.8.0"))
+      .then(({ default: Anthropic }) => new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true }))
+      .catch((e) => { clientPromise = null; throw new Error("Claude 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해주세요."); });
+  }
+  return clientPromise;
+}
+
+async function speakLive(id, kind, onText, signal) {
+  const client = await getClient();
+  const params = {
+    model: settings.model,
+    max_tokens: 8000,
+    system: `${TEAM_RULES}\n\n${AGENTS[id].persona}`,
+    messages: [{ role: "user", content: `아래는 지금까지의 단톡방 대화야.\n\n${transcript()}\n\n---\n${turnInstruction(id, kind)}` }],
+    output_config: { effort: settings.effort },
+  };
+  if (settings.model !== "claude-haiku-5-5") {
+    params.betas = ["server-side-fallback-2026-07-01"];
+    params.fallbacks = "default";
+  }
+  const stream = client.beta.messages.stream(params, { signal });
+  let text = "";
+  stream.on("text", (d) => { text += d; onText(text); });
+  const final = await stream.finalMessage();
+  if (final.stop_reason === "refusal") throw new Error("이 요청은 답하기 어려워요 (안전 정책으로 거절됨).");
+  return text;
+}
+
+/* 데모 모드: 키 없이 흐름만 보여주기 */
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(t); rej(new DOMException("aborted", "AbortError")); });
+});
+function demoLine(id, kind, q, round) {
+  const short = q.length > 40 ? q.slice(0, 40) + "…" : q;
+  const L = {
+    plan: `오케이, 문제 정리할게요!\n**"${short}"**\n- 큐: 조건이랑 사실관계 정리 부탁해요\n- 부이: 다른 접근법 2~3개!\n- 뮤즈: 나온 거 실행안으로 묶어주세요\n- 키링: 마지막에 빈틈 체크 부탁해요`,
+    cue: round > 1 ? `키링 지적 맞아요. 전제 하나를 바꾸면 결론이 달라질 수 있어서, 조건별로 나눠 다시 볼게요.\n- 조건 A일 때: 기존 결론 유지\n- 조건 B일 때: 우선순위 재조정 필요`
+      : `핵심 조건부터 볼게요.\n1. 목표가 무엇인지 (결과물 기준)\n2. 제약: 시간·비용·사람\n3. 이미 알고 있는 사실 vs 확인이 필요한 사실\n지금 정보로는 **2번 제약**이 가장 큰 변수 같아요.`,
+    vooy: `저는 좀 다르게 가볼게요 😉\n- **역으로 풀기**: 원하는 결과에서 거꾸로 단계 짜기\n- **작게 실험**: 제일 싼 버전부터 해보고 판단\n- **남한테 맡기기**: 이미 있는 도구·서비스 활용\n셋 다 이번 주 안에 시도 가능해요!`,
+    muse: `큐 분석이랑 부이 아이디어 합쳐서 정리해봤어요.\n1. 목표·제약 한 줄로 확정\n2. 부이의 "작게 실험"으로 1차 시도\n3. 결과 보고 큐가 말한 조건별로 분기\n4. 잘 되면 확장, 아니면 대안 B로`,
+    keyring: round > 1 ? `수정된 안 다시 확인했어요. 조건별 분기까지 들어가서 **통과**예요. 다만 일정 여유는 꼭 잡아두세요.`
+      : `검토할게요 🔍\n- 뮤즈 안 3번: 실험 결과를 **무엇으로 판단할지** 기준이 없어요\n- 큐가 말한 제약 중 비용 상한이 아직 숫자로 안 나왔어요\n이 두 개 보완하면 좋겠어요.`,
+    final: `**최종 정리할게요!**\n\n**결론**: 작게 먼저 실험하고, 정해둔 기준으로 판단한 뒤 확장하는 방식으로 가요.\n\n#### 실행 단계\n1. 목표와 비용 상한을 숫자로 정하기\n2. 가장 작은 버전으로 1차 시도\n3. 미리 정한 성공 기준으로 판단\n4. 통과하면 확장, 아니면 대안으로 전환\n\n(데모 모드라 예시 답변이에요. 설정에서 API 키를 넣으면 실제로 문제를 풀어드려요!)`,
+    solo: `${AGENTS[id].name}이에요! 데모 모드라 실제 답은 못 드리지만, API 키를 넣으면 제 역할(${AGENTS[id].role})에 맞춰 바로 답해드릴게요.`,
+  };
+  return kind === "plan" || kind === "final" || kind === "solo" ? L[kind] : L[id];
+}
+async function speakDemo(id, kind, onText, signal, q, round) {
+  await sleep(700 + Math.random() * 600, signal);
+  const full = demoLine(id, kind, q, round);
+  for (let i = 0; i < full.length; i += 3) { onText(full.slice(0, i + 3)); await sleep(14, signal); }
+  return full;
+}
+
+/* ───────── 오케스트레이션 ───────── */
+async function speak(id, kind, ctx) {
+  const m = { who: id, text: "", final: kind === "final" };
+  const el = push(m);
+  const textEl = el.querySelector(".text");
+  setStatus(id, "thinking", "생각중");
+  const onText = (t) => { setStatus(id, "talking", "말하는중"); m.text = t; textEl.innerHTML = md(t); scrollDown(); };
+  try {
+    const text = settings.apiKey
+      ? await speakLive(id, kind, onText, abortCtl.signal)
+      : await speakDemo(id, kind, onText, abortCtl.signal, ctx.q, ctx.round);
+    m.text = text.trim() || "(할 말이 없대요)";
+    textEl.innerHTML = md(m.text);
+    setStatus(id, null, kind === "final" ? "정리끝" : "완료");
+  } catch (e) {
+    if (e.name === "AbortError" || abortCtl.signal.aborted) {
+      m.text = m.text ? m.text + " …(중단됨)" : "(중단됨)";
+      textEl.innerHTML = md(m.text);
+      setStatus(id, null, "중단");
+      throw e;
+    }
+    m.text = `⚠️ ${friendlyError(e)}`;
+    textEl.innerHTML = `<span class="err">${esc(m.text)}</span>`;
+    setStatus(id, null, "오류");
+    throw e;
+  } finally { save(); }
+}
+function friendlyError(e) {
+  const s = e?.status;
+  if (s === 401) return "API 키가 올바르지 않아요. 설정에서 다시 확인해주세요.";
+  if (s === 429) return "요청이 너무 많아요. 잠시 후 다시 시도해주세요.";
+  if (s === 529 || s >= 500) return "Claude 서버가 바빠요. 잠시 후 다시 시도해주세요.";
+  if (s === 400) return "요청 형식 오류: " + (e.error?.error?.message || e.message);
+  return e?.message || "알 수 없는 오류가 났어요.";
+}
+
+async function run(q) {
+  running = true; abortCtl = new AbortController(); updateSend(); resetStatuses();
+  const rounds = Number(settings.rounds) || 1;
+  try {
+    if (target !== "all") { await speak(target, "solo", { q, round: 1 }); return; }
+    await speak("pickle", "plan", { q, round: 1 });
+    for (let r = 1; r <= rounds; r++) {
+      if (r > 1) push({ who: "system", text: `${r}라운드 — 키링 검토 반영` });
+      for (const id of ["cue", "vooy", "muse"]) await speak(id, "work", { q, round: r });
+      await speak("keyring", "review", { q, round: r });
+    }
+    await speak("pickle", "final", { q, round: rounds });
+  } catch (e) {
+    if (!(e.name === "AbortError" || abortCtl.signal.aborted)) console.error(e);
+  } finally {
+    running = false; updateSend(); save();
+  }
+}
+
+/* ───────── 입력 ───────── */
+const input = $("#input"), sendBtn = $("#send");
+function updateSend() {
+  sendBtn.textContent = running ? "멈춤" : "보내기";
+  sendBtn.classList.toggle("stop", running);
+}
+function submit() {
+  if (running) { abortCtl.abort(); return; }
+  const q = input.value.trim(); if (!q) return;
+  const label = target === "all" ? q : `@${AGENTS[target].name} ${q}`;
+  push({ who: "user", text: label }); save();
+  input.value = ""; autoGrow();
+  run(q);
+}
+function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
+sendBtn.addEventListener("click", submit);
+input.addEventListener("input", autoGrow);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+});
+
+/* ───────── 설정 ───────── */
+const dlg = $("#settings");
+$("#memberList").innerHTML = ORDER.map((id) => `<div class="member">${avatar(id, "sm")}<div><b>${AGENTS[id].name}</b><span>${AGENTS[id].role}</span></div></div>`).join("");
+function updateBadge() {
+  const b = $("#modeBadge");
+  b.textContent = settings.apiKey ? "AI 연결됨" : "데모";
+  b.classList.toggle("demo", !settings.apiKey);
+}
+$("#openSettings").addEventListener("click", () => {
+  $("#apiKey").value = settings.apiKey; $("#model").value = settings.model;
+  $("#effort").value = settings.effort; $("#rounds").value = settings.rounds;
+  dlg.showModal();
+});
+$("#settingsForm").addEventListener("submit", () => {
+  const newKey = $("#apiKey").value.trim();
+  if (newKey !== settings.apiKey) clientPromise = null;
+  Object.assign(settings, { apiKey: newKey, model: $("#model").value, effort: $("#effort").value, rounds: $("#rounds").value });
+  store.set("aiteam.settings", settings); updateBadge();
+});
+$("#clearChat").addEventListener("click", () => {
+  if (running) abortCtl.abort();
+  history = []; save(); renderChat(); resetStatuses(); dlg.close();
+});
+
+renderOffice(); renderChips(); renderChat(); updateBadge();
+</script>
+</body>
+</html>
