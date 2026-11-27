@@ -1,0 +1,15 @@
+{
+  "name": "ai-room-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply ai_room --local",
+    "db:remote": "wrangler d1 migrations apply ai_room --remote",
+    "deploy": "wrangler deploy",
+    "test": "node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.165.0"
+  }
+}

@@ -1,0 +1,20 @@
+# Cloudflare Worker 설정 파일
+name = "ai-room"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai_room"
+# 배포 전 `npx wrangler d1 create ai_room` 으로 만든 뒤 나오는 id를 여기에 붙여넣으세요.
+database_id = "REPLACE_WITH_YOUR_D1_ID"
+migrations_dir = "migrations"
+
+# SETUP_SECRET(방 만들기용 비밀번호)은 이 파일에 쓰지 말고
+# `npx wrangler secret put SETUP_SECRET` 으로 따로 넣어요.
+
+# 방장 화면(owner.html)을 글자 그대로 불러오기
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
