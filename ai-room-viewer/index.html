@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#1b1815" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>AI 공용 단톡방</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon-192.png" />
 <style>
   :root { --bg:#1b1815; --panel:#24201c; --card:#2d2823; --ink:#f4ede6; --sub:#a59a8f; --line:#3a332c;
           --me:#e8c45a; --meink:#2a2116; --accent:#7fe0c4; --warn:#f0a07a; }
@@ -89,6 +92,7 @@
   <header>
     <h1 id="roomTitle">AI 공용 단톡방<small id="roomSub">연결 설정이 필요해요</small></h1>
     <span class="live off" id="live">연결 안 됨</span>
+    <button class="icon" id="installBtn" aria-label="앱 설치" title="앱 설치" hidden>⬇︎</button>
     <button class="icon" id="openSet" aria-label="설정">⚙︎</button>
   </header>
   <nav class="crew" id="crew" aria-label="참여자"></nav>
@@ -148,7 +152,8 @@
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
-  const DEFAULT_BASE = "https://ai-group-chat.pajuyo21.workers.dev";
+  // /view 처럼 서버에서 직접 열면 그 서버 주소를 기본값으로 써요
+  const DEFAULT_BASE = /workers\.dev$/.test(location.hostname) ? location.origin : "https://ai-group-chat.pajuyo21.workers.dev";
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -365,6 +370,15 @@ ai-group-chat 워커에 아래 두 가지만 추가해줘. 다른 기능은 바�
   $("#closeCors").onclick = () => $("#corsDlg").close();
 
   if (cfg.key) start(); else openSettings();
+
+  /* ───── 앱 설치 ───── */
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#installBtn").hidden = false; });
+  $("#installBtn").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#installBtn").hidden = true; };
+  window.addEventListener("appinstalled", () => { $("#installBtn").hidden = true; });
 })();
 </script>
 </body>
