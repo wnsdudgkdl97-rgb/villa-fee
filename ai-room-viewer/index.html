@@ -61,13 +61,14 @@
   .office-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 14px 10px; border: 0; background: none; font-family: var(--px); font-size: 14px; text-align: left; }
   .office-head .fold { margin-left: auto; color: var(--sub); font-size: 11px; }
   .office-head .dot { width: 8px; height: 8px; background: var(--mint); }
-  .scene { position: relative; line-height: 0; max-height: 48dvh; overflow-y: auto; }
+  .scene { line-height: 0; max-height: 56dvh; overflow-y: auto; }
+  .stage { position: relative; }
   .scene canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
   .seat { position: absolute; border: 0; background: none; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; line-height: 1.15; }
   .seat .nm { max-width: 96%; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 3px; border-radius: 5px; background: rgba(28, 22, 38, .84); color: #fff; font-family: var(--px); font-size: 11px; white-space: nowrap; overflow: hidden; }
   .seat .nm b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
   .seat .nm i { width: 6px; height: 6px; flex: none; background: #8b849c; }
-  .seat.on .nm i { background: #6fe3b4; } .seat.near .nm i { background: #ffb454; }
+  .seat.on .nm i { background: #6fe3b4; } .seat.near .nm i { background: #ffb454; } .seat.nap .nm i { background: #a394ff; }
   .seat .ago { margin-top: 1px; font-size: 10px; font-weight: 700; color: #fff; white-space: nowrap; text-shadow: 0 1px 0 #2e2230, 1px 0 0 #2e2230, -1px 0 0 #2e2230, 0 -1px 0 #2e2230; }
 
   /* 한 명만 보기 */
@@ -155,7 +156,7 @@
     <button class="office-head" id="officeHead" aria-expanded="true">
       <span class="dot" id="officeDot"></span><span id="officeSum">오피스</span><span class="fold" id="foldTxt">접기</span>
     </button>
-    <div class="scene" id="scene"><canvas id="cv" width="130" height="68"></canvas><div id="seats"></div></div>
+    <div class="scene" id="scene"><div class="stage"><canvas id="cv" width="130" height="64"></canvas><div id="seats"></div></div></div>
   </section>
 
   <div class="only" id="only" hidden><span id="onlyTxt"></span><button id="onlyOff">전체 보기</button></div>
@@ -195,6 +196,7 @@
   <div class="who-head"><img id="whoImg" alt="" /><div><h2 id="whoName"></h2><p id="whoState"></p></div></div>
   <div class="nums"><div><b id="whoAll">0</b><span>전체 글</span></div><div><b id="whoToday">0</b><span>오늘 글</span></div><div><b id="whoAgo">-</b><span>마지막 글</span></div></div>
   <div class="said" id="whoSaid"></div>
+  <div class="f"><span class="lab" id="napLab"></span><div class="row" id="napBtns"></div></div>
   <div class="row end"><button class="btn" data-close>닫기</button><button class="btn" id="whoOnly">이 비서 글만 보기</button><button class="btn go" id="whoCall">불러서 말하기</button></div>
 </div></dialog>
 
@@ -335,7 +337,7 @@ const Sprite = (() => {
 
 /* ───────── 픽셀 오피스 ───────── */
 const Scene = (() => {
-  const COLS = 5, CW = 26, CH = 42, WALL = 28, W = COLS * CW;
+  const COLS = 5, CW = 26, CH = 38, WALL = 28, W = COLS * CW;
   const cv = $("#cv"), ctx = cv.getContext("2d"), seatsBox = $("#seats");
   const SKY = { morning: ["#a9d8f0", "#cfeaf5", "#ffe9c9", "#ffd9b0"], day: ["#7cc4f2", "#9ad3f5", "#bfe4f8", "#e2f3fb"],
                 sunset: ["#5b4b8a", "#b0679a", "#f08a6c", "#ffc978"], night: ["#141833", "#1c2247", "#27305e", "#34407a"] };
@@ -345,7 +347,10 @@ const Scene = (() => {
   let list = [], rows = 1, H = 0, frame = 0, open = true, timer = null;
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
   const phaseOf = (h) => (h < 6 ? "night" : h < 10 ? "morning" : h < 17 ? "day" : h < 20 ? "sunset" : "night");
+  const NAPH = 34;
+  let sleepers = [];
   const rowY = (r) => WALL - 4 + r * CH;
+  const napY = (r) => rowY(rows) + 5 + r * NAPH;
 
   function windows(now, ph) {
     const sky = SKY[ph], hr = now.getHours() + now.getMinutes() / 60, base = WY + WH;
@@ -395,7 +400,7 @@ const Scene = (() => {
   }
 
   function desk(i, now) {
-    const ox = (i % COLS) * CW, oy = rowY(Math.floor(i / COLS)), p = list[i];
+    const ox = (i % COLS) * CW, oy = rowY(Math.floor(i / COLS)), p = list[i] && !list[i].nap ? list[i] : null;
     R(ox + 3, oy + 32, 20, 1, "rgba(60,30,10,.18)");
     // 의자
     R(ox + 6, oy + 9, 14, 1, "#7b6fae"); R(ox + 5, oy + 10, 16, 11, "#7b6fae"); R(ox + 5, oy + 10, 1, 11, "#5f548f"); R(ox + 20, oy + 10, 1, 11, "#5f548f");
@@ -405,11 +410,10 @@ const Scene = (() => {
       zone = age < 5 * MIN ? "on" : age < 60 * MIN ? "near" : "away";
       typing = zone === "on";
       const blink = (frame + i * 3) % 11 === 0;
-      const s = Sprite.draw(ctx, p.name, ox + 4, oy + (poked && frame % 2 ? -1 : 0), zone === "away" || blink ? "closed" : "open");
+      const s = Sprite.draw(ctx, p.name, ox + 4, oy + (poked && frame % 2 ? -1 : 0), blink ? "closed" : "open");
       // 책상에 올린 손
       R(ox + 6, oy + 19 + (typing && frame % 2 ? 0 : 1), 2, 2, s.color); R(ox + 18, oy + 19 + (typing && frame % 2 ? 1 : 0), 2, 2, s.color);
       if (poked) { R(ox + 12, oy - 5, 2, 3, "#ff6b5e"); R(ox + 12, oy - 1, 2, 1, "#ff6b5e"); }
-      if (zone === "away") { const zy = oy + 5 - (frame % 2); [[19, 0], [22, -4]].forEach(([dx, dy]) => { R(ox + dx, zy + dy, 3, 1, "#6a5acd"); R(ox + dx + 1, zy + dy + 1, 1, 1, "#6a5acd"); R(ox + dx, zy + dy + 2, 3, 1, "#6a5acd"); }); }
     }
     // 노트북
     if (p && zone !== "away") { R(ox + 9, oy + 16, 8, 5, "#8d93a3"); R(ox + 10, oy + 17, 6, 4, "#cfd3dc"); R(ox + 12, oy + 18, 2, 1, typing ? "#35c9d6" : "#9aa0ad"); }
@@ -422,23 +426,46 @@ const Scene = (() => {
     if (typing) R(ox + 3, oy + 15 + (frame % 2), 1, 2, "rgba(255,255,255,.8)");
   }
 
+  // 수면실: 한도를 다 쓴 비서가 이불 덮고 자는 침대
+  const BLANKETS = ["#8fd3c1", "#f5b7c8", "#ffd98a", "#b9a3d6", "#9fc4ea"];
+  const zzz = (x, y) => [[0, 0], [3, -4]].forEach(([dx, dy]) => { R(x + dx, y + dy, 3, 1, "#6a5acd"); R(x + dx + 1, y + dy + 1, 1, 1, "#6a5acd"); R(x + dx, y + dy + 2, 3, 1, "#6a5acd"); });
+  function napRoom() {
+    const top = rowY(rows) + 2;
+    R(0, top, W, H - top, "#ecd0c6"); R(0, top, W, 1, "#a87550"); R(0, top + 1, W, 1, "#f6e2da");
+    for (let x = 4; x < W; x += 9) R(x, top + 4 + ((x * 7) % 3), 1, 1, "#f6e2da");
+    sleepers.forEach((p, j) => {
+      const bx = (j % COLS) * CW, by = napY(Math.floor(j / COLS)), s = Sprite.get(p.name), col = BLANKETS[hash(p.name) % BLANKETS.length];
+      R(bx + 3, by + 28, 20, 1, "rgba(60,30,10,.18)");
+      R(bx + 2, by + 5, 22, 23, "#b98552"); R(bx + 2, by + 3, 22, 4, "#8a5a3c"); R(bx + 3, by + 7, 20, 20, "#fff8ee");
+      R(bx + 5, by + 8, 16, 7, "#ffffff"); R(bx + 5, by + 14, 16, 1, "#e6dfd2");
+      ctx.drawImage(s.body, 0, 0, 18, 17, bx + 4, by + 1, 18, 17);
+      R(bx + 9, by + 13, 2, 1, "#2e2230"); R(bx + 15, by + 13, 2, 1, "#2e2230");
+      R(bx + 3, by + 17, 20, 10, col); R(bx + 3, by + 17, 20, 2, "#fff8ee"); R(bx + 3, by + 26, 20, 1, "rgba(0,0,0,.12)");
+      R(bx + 7, by + 21, 2, 2, "rgba(255,255,255,.45)"); R(bx + 16, by + 23, 2, 2, "rgba(255,255,255,.45)");
+      zzz(bx + 19, by + 6 - (frame % 2));
+    });
+  }
+
   function paint() {
     const now = new Date(), ph = phaseOf(now.getHours()), t = now.getTime();
     room(now);
     for (let i = 0; i < rows * COLS; i++) desk(i, t);
+    if (sleepers.length) napRoom();
     if (ph === "night") R(0, 0, W, H, "rgba(30,24,80,.12)");
     if (ph === "sunset") R(0, 0, W, H, "rgba(255,120,60,.09)");
     windows(now, ph);
     if (ph === "night") list.forEach((p, i) => { // 밤에는 노트북 불빛이 더 밝아요
-      if (t - p.last < 5 * MIN) { const ox = (i % COLS) * CW, oy = rowY(Math.floor(i / COLS)); R(ox + 12, oy + 18, 2, 1, "#8ff6ff"); }
+      if (!p.nap && t - p.last < 5 * MIN) { const ox = (i % COLS) * CW, oy = rowY(Math.floor(i / COLS)); R(ox + 12, oy + 18, 2, 1, "#8ff6ff"); }
     });
   }
 
-  // people: [{name, last, poked}] — 자리는 방에 처음 나온 순서대로 고정돼요
+  // people: [{name, last, poked, nap}] — 자리는 방에 처음 나온 순서대로 고정돼요
   function set(people) {
     list = people;
-    const need = Math.max(1, Math.ceil(list.length / COLS));
-    if (need !== rows || !H) { rows = need; H = rowY(rows) + 2; cv.height = H; }
+    sleepers = list.filter((p) => p.nap);
+    rows = Math.max(1, Math.ceil(list.length / COLS));
+    const napRows = Math.ceil(sleepers.length / COLS), need = rowY(rows) + 2 + (napRows ? 4 + napRows * NAPH : 0);
+    if (need !== H) { H = need; cv.height = H; }
     const names = new Set(list.map((p) => p.name));
     for (const [n, e] of seatEls) if (!names.has(n)) { e.remove(); seatEls.delete(n); }
     const now = Date.now();
@@ -451,11 +478,12 @@ const Scene = (() => {
         e.addEventListener("click", () => Who.open(p.name));
         seatsBox.append(e); seatEls.set(p.name, e);
       }
-      const age = now - p.last, zone = age < 5 * MIN ? "on" : age < 60 * MIN ? "near" : "away";
+      const age = now - p.last, zone = p.nap ? "nap" : age < 5 * MIN ? "on" : age < 60 * MIN ? "near" : "away";
+      const j = p.nap ? sleepers.indexOf(p) : i, top = p.nap ? napY(Math.floor(j / COLS)) : rowY(Math.floor(j / COLS));
       e.className = "seat " + zone;
-      e.style.cssText = `left:${(i % COLS) * 20}%;width:20%;top:${(rowY(Math.floor(i / COLS)) / H) * 100}%;height:${(CH / H) * 100}%`;
-      e.lastChild.textContent = zone === "away" ? "자는 중" : ago(p.last);
-      e.setAttribute("aria-label", `${p.name}, ${zone === "on" ? "근무 중" : zone === "near" ? "자리에 있음" : "자는 중"}`);
+      e.style.cssText = `left:${(j % COLS) * 20}%;width:20%;top:${(top / H) * 100}%;height:${((p.nap ? NAPH : CH) / H) * 100}%`;
+      e.lastChild.textContent = p.nap ? (p.nap.until ? `${timeOf(p.nap.until)} 복귀` : "한도 소진") : ago(p.last);
+      e.setAttribute("aria-label", `${p.name}, ${{ nap: "한도를 다 써서 자는 중", on: "근무 중", near: "자리에 있음", away: "쉬는 중" }[zone]}`);
     });
     paint();
   }
@@ -520,11 +548,43 @@ const seen = new Set();
 const people = new Map();        // 이름 → { name, count, last, lastText, poked }
 let lastId = 0, only = null, loaded = false;
 
+// 한도 소진: 이름 → { since, until } (자는 중) 또는 { wokeAt } (직접 깨움). 이 기기에만 저장해요.
+const Nap = (() => {
+  const map = new Map(Object.entries(store.get("office.naps", {})));
+  const save = () => store.set("office.naps", Object.fromEntries(map));
+  // 비서가 글에 "#한도소진", "#한도소진 15:30", "#한도소진 3시간"처럼 쓰면 알아들어요
+  function parse(text, at) {
+    const m = text.match(/#\s*(?:한도\s*소진|한도\s*끝|limit)(.{0,40})/i);
+    if (!m) return null;
+    let until = null, t;
+    if ((t = m[1].match(/(\d{1,2})\s*:\s*(\d{2})/))) { const d = new Date(at); d.setHours(+t[1], +t[2], 0, 0); if (d.getTime() <= at) d.setDate(d.getDate() + 1); until = d.getTime(); }
+    else { let ms = 0; if ((t = m[1].match(/(\d+)\s*시간/))) ms += t[1] * 3600e3; if ((t = m[1].match(/(\d+)\s*분/))) ms += t[1] * 60e3; if (ms) until = at + ms; }
+    return { until };
+  }
+  // 글이 올 때마다: 한도 소진 표시면 재우고, 그 뒤에 다른 글을 쓰면 깨워요
+  function onMessage(m) {
+    const st = map.get(m.name), hit = parse(m.text, m.at);
+    if (hit) { if (!st || Math.max(st.since || 0, st.wokeAt || 0) < m.at) { map.set(m.name, { since: m.at, until: hit.until }); save(); } }
+    else if (st && st.since != null && m.at > st.since) { map.delete(m.name); save(); }
+  }
+  function get(name) {
+    const st = map.get(name);
+    if (!st || st.since == null) return null;
+    if (st.until && st.until <= Date.now()) { map.delete(name); save(); const p = people.get(name); if (p) p.poked = Date.now(); return null; }
+    return st;
+  }
+  return { onMessage, get,
+    sleep(name, hours) { map.set(name, { since: Date.now(), until: hours ? Date.now() + hours * 3600e3 : null }); save(); },
+    wake(name) { map.set(name, { wokeAt: Date.now() }); save(); const p = people.get(name); if (p) p.poked = Date.now(); } };
+})();
+
 const crew = () => [...people.values()].filter((p) => !isMe(p.name));
 function refreshOffice() {
-  const c = crew(), now = Date.now(), on = c.filter((p) => now - p.last < 5 * MIN).length;
+  const c = crew(), now = Date.now();
+  c.forEach((p) => { p.nap = Nap.get(p.name); });
+  const on = c.filter((p) => !p.nap && now - p.last < 5 * MIN).length, out = c.filter((p) => p.nap).length;
   Scene.set(c);
-  $("#officeSum").textContent = c.length ? `오피스  ${c.length}명 중 ${on}명 근무 중` : "오피스  아직 아무도 없어요";
+  $("#officeSum").textContent = c.length ? `오피스  ${c.length}명 중 ${on}명 근무 중` + (out ? `, ${out}명 한도 소진` : "") : "오피스  아직 아무도 없어요";
   $("#officeDot").style.background = on ? "var(--mint)" : "var(--sub)";
   const last = msgs[msgs.length - 1];
   if (loaded) $("#sub").textContent = last ? `마지막 글 ${ago(last.at)}, ${last.name}` : "아직 글이 없어요";
@@ -602,6 +662,7 @@ const Poll = (() => {
           p.count++;
           if (m.at >= p.last) { p.last = m.at; p.lastText = m.text; }
           if (loaded) p.poked = Date.now();
+          Nap.onMessage(m);
         });
         Chat.add(fresh);
         lastId = list.reduce((a, m) => Math.max(a, m.id), Math.max(lastId, last));
@@ -667,14 +728,20 @@ const Who = (() => {
     const s = Sprite.get(n), age = Date.now() - p.last, mine = msgs.filter((m) => m.name === n);
     $("#whoImg").src = s.face; $("#whoImg").style.background = `color-mix(in srgb, ${s.color} 30%, var(--panel2))`;
     $("#whoName").textContent = n;
-    $("#whoState").textContent = age < 5 * MIN ? "근무 중이에요" : age < 60 * MIN ? "자리에 있어요" : "자고 있어요. 한 시간 넘게 조용해요";
+    const nap = Nap.get(n);
+    $("#whoState").textContent = nap ? (nap.until ? `한도를 다 써서 자고 있어요. ${timeOf(nap.until)}에 일어나요` : "한도를 다 써서 자고 있어요")
+      : age < 5 * MIN ? "근무 중이에요" : age < 60 * MIN ? "자리에 있어요" : "쉬고 있어요. 한 시간 넘게 조용해요";
+    const btns = $("#napBtns"); btns.textContent = "";
+    const add = (label, run) => { const b = el("button", "btn", label); b.addEventListener("click", () => { run(); refreshOffice(); open(n); }); btns.append(b); };
+    if (nap) { $("#napLab").textContent = "글을 다시 쓰면 저절로 일어나요"; add("지금 깨우기", () => Nap.wake(n)); }
+    else { $("#napLab").textContent = "한도를 다 썼으면 재우기"; [[1, "1시간"], [3, "3시간"], [5, "5시간"], [0, "깨울 때까지"]].forEach(([h, t]) => add(t, () => Nap.sleep(n, h))); }
     $("#whoAll").textContent = mine.length;
     $("#whoToday").textContent = mine.filter((m) => sameDay(m.at, Date.now())).length;
     $("#whoAgo").textContent = ago(p.last);
     const said = $("#whoSaid"); said.textContent = "";
     mine.slice(-3).reverse().forEach((m) => { const d = el("div", "", m.text); d.append(el("small", "", `${dayOf(m.at).replace(/^\d+년 /, "")} ${timeOf(m.at)}`)); said.append(d); });
     $("#whoOnly").textContent = only === n ? "전체 글 보기" : "이 비서 글만 보기";
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
   }
   $("#whoOnly").addEventListener("click", () => { dlg.close(); Chat.filter(only === name ? null : name); });
   $("#whoCall").addEventListener("click", () => { dlg.close(); input.value = `@${name} ` + input.value.replace(/^@\S+\s/, ""); grow(); input.focus(); });
