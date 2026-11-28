@@ -45,23 +45,47 @@ th { background-color: #f2f2f2; }
 <script>
 function calculate() {
 
-    const electric = Number(document.getElementById("electric").value) || 0;
-    const insurance = Number(document.getElementById("extra1").value) || 0;
-    const extra2 = Number(document.getElementById("extra2").value) || 0;
-    const extra3 = Number(document.getElementById("extra3").value) || 0;
+    // 입력값은 원 단위 정수로 맞춘다
+    const readWon = id => Math.round(Number(document.getElementById(id).value) || 0);
+
+    const electric = readWon("electric");
+    const insurance = readWon("extra1");
+    const extra2 = readWon("extra2");
+    const extra3 = readWon("extra3");
 
     const rooms = ["101","201","202","301","302","401","402","501"];
+    const exceptRoom = r => rooms.filter(x => x !== r);
 
-    const elevatorRepair = 220000 / 7;
-    const elevatorUSIM = 3850 / 7;
-    const stairCleaning = 61250 / 7;
+    // 금액을 대상 세대에 원 단위로 나눈다. 나누어떨어지지 않는 나머지는
+    // 1원씩 더 부과해서, 세대 몫의 합이 원래 금액과 정확히 같게 한다.
+    // 나머지를 받는 시작 세대를 항목마다 돌려서 특정 세대에 몰리지 않게 한다.
+    let remainderStart = 0;
+    function split(amount, targets) {
+        const shares = {};
+        rooms.forEach(r => shares[r] = 0);
+        const n = targets.length;
+        const base = Math.floor(amount / n);
+        const remainder = amount - base * n;
+        targets.forEach((r, i) => {
+            const pos = (i - remainderStart % n + n) % n;
+            shares[r] = base + (pos < remainder ? 1 : 0);
+        });
+        remainderStart += remainder;
+        return shares;
+    }
 
-    const room101_electric = electric / 16;
-    const others_electric = (electric * 15/16) / 7;
+    const repairShares = split(220000, exceptRoom("101"));
+    const usimShares = split(3850, exceptRoom("101"));
+    const cleaningShares = split(61250, exceptRoom("501"));
 
-    const insuranceShare = insurance / 7;
-    const extraEqualShare2 = extra2 / 8;
-    const extraEqualShare3 = extra3 / 8;
+    // 전기료: 101호 1/16, 나머지 금액을 7세대가 나눔
+    const room101_electric = Math.round(electric / 16);
+    const electricShares = split(electric - room101_electric, exceptRoom("101"));
+    electricShares["101"] = room101_electric;
+
+    const insuranceShares = split(insurance, exceptRoom("101"));
+    const extra2Shares = split(extra2, rooms);
+    const extra3Shares = split(extra3, rooms);
 
     let table = `
     <table>
@@ -80,44 +104,22 @@ function calculate() {
 
     rooms.forEach(room => {
 
-        let repair = 0;
-        let usim = 0;
-        let cleaning = 0;
-        let electricFee = 0;
-        let ins = 0;
-
-        if (room !== "101") {
-            repair = elevatorRepair;
-            usim = elevatorUSIM;
-            ins = insuranceShare;
-        }
-
-        if (room !== "501") {
-            cleaning = stairCleaning;
-        }
-
-        if (room === "101") {
-            electricFee = room101_electric;
-        } else {
-            electricFee = others_electric;
-        }
-
-        const extra2Fee = extraEqualShare2;
-        const extra3Fee = extraEqualShare3;
-
-        const total = repair + usim + cleaning + electricFee + ins + extra2Fee + extra3Fee;
+        const fees = [
+            repairShares[room],
+            usimShares[room],
+            cleaningShares[room],
+            electricShares[room],
+            insuranceShares[room],
+            extra2Shares[room],
+            extra3Shares[room],
+        ];
+        const total = fees.reduce((a, b) => a + b, 0);
 
         table += `
         <tr>
             <td>${room}호</td>
-            <td>${Math.round(repair).toLocaleString()}</td>
-            <td>${Math.round(usim).toLocaleString()}</td>
-            <td>${Math.round(cleaning).toLocaleString()}</td>
-            <td>${Math.round(electricFee).toLocaleString()}</td>
-            <td>${Math.round(ins).toLocaleString()}</td>
-            <td>${Math.round(extra2Fee).toLocaleString()}</td>
-            <td>${Math.round(extra3Fee).toLocaleString()}</td>
-            <td><strong>${Math.round(total).toLocaleString()}</strong></td>
+            ${fees.map(f => `<td>${f.toLocaleString()}</td>`).join("")}
+            <td><strong>${total.toLocaleString()}</strong></td>
         </tr>
         `;
     });
